@@ -2,12 +2,30 @@
 
 The public site and its admin portal. Visitors pick a ready plan or tick the services they want, suggest a price, and send a request. The team answers it in the admin portal, and the buyer gets the answer by email.
 
-- `frontend/`: Next.js 16 and React 19. Serves the public pages and `/admin`.
-- `backend/`: Django 5 with plain JSON views. Holds the data, checks every request and sends the emails.
+## How it fits together
+
+```
+browser ── Next.js (frontend, port 3002) ── Django (backend, port 8002) ── database
+```
+
+The browser only ever talks to the frontend, which passes `/api` and `/media` on to the backend. Every price, plan and word on the public pages comes from the backend, so an edit in the admin portal shows on the next visit.
+
+| Where | What is in it |
+| --- | --- |
+| `frontend/app/(public)/` | The public pages and their styles |
+| `frontend/app/admin/` | The admin pages and their styles |
+| `frontend/components/` | What those pages are built from, split into `public` and `admin` |
+| `frontend/lib/content.ts` | Every piece of wording on the site, with its default |
+| `frontend/lib/store.ts` | What a visitor has ticked |
+| `backend/site_core/public.py` | The API anyone can reach: the catalogue, requests and messages |
+| `backend/site_core/portal.py` | The API that needs a sign-in |
+| `backend/site_core/models.py` | The database tables |
+| `backend/site_core/catalogue.py` | The services and plans a new database starts with |
+| `backend/site_project/settings.py` | Django settings |
 
 ## Run it locally
 
-You need Node 22, Python 3.12 and two terminals.
+You need Node 22 or newer, Python 3.12 or newer, and two terminals.
 
 ```bash
 cd backend
@@ -28,20 +46,62 @@ Open http://localhost:3002, and http://localhost:3002/admin for the portal. `dem
 
 Prices of single services are hidden from visitors, so they are not in this repository. Put them in `backend/prices.json`, such as `{"web": 1000}`, before the first `migrate`, or type them in the admin portal later.
 
-Run the backend tests with `DEBUG=True venv/bin/python manage.py test`, and the frontend checks with `npm run lint` and `npm run build`.
+## Check a change
 
-## Settings for a server
+```bash
+cd backend
+venv/bin/pip install -r requirements-dev.txt
+venv/bin/ruff format .
+venv/bin/ruff check .
+DEBUG=True venv/bin/python manage.py test
+```
+
+```bash
+cd frontend
+npm run format
+npm run lint
+npm run types
+npm run build
+```
+
+## Run it on a server
+
+1. Copy `backend/.env.example` to `backend/.env` and `frontend/.env.example` to `frontend/.env.local`, and fill them in.
+2. Install both parts as above, but leave out `DEBUG=True`, and never run `demo`.
+3. Prepare the database, add the first admin (it asks for a password), and start the backend:
+
+   ```bash
+   cd backend
+   venv/bin/python manage.py migrate
+   venv/bin/python manage.py add_admin name@example.com
+   venv/bin/gunicorn site_project.wsgi --bind 127.0.0.1:8002 --workers 3
+   ```
+
+4. Build and start the frontend:
+
+   ```bash
+   cd frontend
+   npm run build
+   npm start -- -H 127.0.0.1
+   ```
+
+5. Put Nginx in front of the frontend. It should send visitors to HTTPS, set the `X-Real-IP` and `X-Forwarded-Proto` headers itself, set `client_max_body_size 26m`, and serve `/media/` from `backend/media/`, because Safari cannot play video from Django.
+
+Use a process manager such as systemd to keep both running after a restart. Back up the database and `backend/media/`.
+
+### Settings
 
 Backend, as environment variables or in `backend/.env`:
 
 | Name | What it is |
 | --- | --- |
-| `DJANGO_SECRET_KEY` | A long random value. Required. |
-| `ALLOWED_HOSTS` | The site's domain names, separated by commas. |
+| `DEBUG` | `True` on a laptop only. Leave it out on a server. |
+| `DJANGO_SECRET_KEY` | A long random value. Required on a server. |
+| `ALLOWED_HOSTS` | The site's domain names, separated by commas. Add the backend's own host name too if it runs on another machine. |
 | `FRONTEND_URL` | The public address, such as `https://example.com`. |
-| `DATABASE_URL` | The PostgreSQL address. |
+| `DATABASE_URL` | The PostgreSQL address. Required on a server; a laptop uses a local file instead. |
 | `TRUST_PROXY` | `True` when Nginx is in front and sets `X-Real-IP` and `X-Forwarded-Proto`. |
-| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | The mail server. `EMAIL_HOST` is required. |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USE_TLS`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` | The mail server. `EMAIL_HOST` is required on a server. |
 | `DEFAULT_FROM_EMAIL` | The sender buyers see. |
 
 Frontend, set both when building and when running:
@@ -50,7 +110,3 @@ Frontend, set both when building and when running:
 | --- | --- |
 | `BACKEND_URL` | The backend's address. |
 | `SITE_URL` | The public address, such as `https://example.com`. Link previews and the sitemap use it. |
-
-Create the first admin with `venv/bin/python manage.py add_admin name@example.com`; it asks for a password. Never run `demo` on a server.
-
-Nginx should send visitors to HTTPS, set `client_max_body_size 26m`, and serve `/media/` from `backend/media/` itself, because Safari cannot play video from Django.
