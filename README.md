@@ -64,6 +64,8 @@ npm run types
 npm run build
 ```
 
+GitHub runs the same checks on every push to `main` and every pull request.
+
 ## Run it on a server
 
 1. Copy `backend/.env.example` to `backend/.env` and `frontend/.env.example` to `frontend/.env.local`, and fill them in.
