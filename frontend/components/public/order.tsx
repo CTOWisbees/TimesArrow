@@ -1,7 +1,7 @@
 'use client';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { inPlan, many, rupees } from '@/lib/site';
+import { inPlan, many, rupees, type Service } from '@/lib/site';
 import { send } from '@/lib/send';
 import { pick, set, toForm, toggle, useStore } from '@/lib/store';
 import { Get } from './job';
@@ -17,6 +17,76 @@ export const Trap = () => (
     </label>
   </div>
 );
+
+/** What replaces the form once a request has gone. */
+function Sent({ line }: { line: string }) {
+  const again = () => {
+    set({ sent: null });
+    // the home page has the desk, the custom page has the builder
+    const start = document.getElementById('desk') ?? document.getElementById('build');
+    start?.scrollIntoView();
+  };
+  return (
+    <div className="bk">
+      <div className="sent" role="status">
+        <h3>Sent.</h3>
+        <p>{line}</p>
+        <p>We will review it and reply by email.</p>
+      </div>
+      <button type="button" className="link" onClick={again}>
+        Start another
+      </button>
+    </div>
+  );
+}
+
+/** For a plan where the buyer picks a set number of products, such as Basic. */
+function Picks({ choices, chosen, most }: { choices: Service[]; chosen: string[]; most: number }) {
+  const full = chosen.length >= most;
+  return (
+    <fieldset>
+      <legend>
+        Choose exactly {most} ({chosen.length} chosen)
+      </legend>
+      {choices.map(s => {
+        const on = chosen.includes(s.slug);
+        return (
+          <div key={s.slug}>
+            <label className="tick">
+              <input type="checkbox" checked={on} disabled={!on && full} onChange={() => pick(s.slug)} />{' '}
+              {s.name}
+            </label>
+            <Get service={s} />
+          </div>
+        );
+      })}
+    </fieldset>
+  );
+}
+
+/** The buyer's own list, with a way to take each service off it. */
+function Stack({ items }: { items: Service[] }) {
+  const remove = (slug: string) => {
+    toggle(slug);
+    // the button that had the focus is gone now, so move it to the heading
+    document.getElementById('ttl')?.focus({ preventScroll: true });
+  };
+  return (
+    <ul>
+      {items.map(s => (
+        <li key={s.slug}>
+          <span>
+            {s.name}
+            {s.side === 'managed' && ' (scoped with you)'}
+          </span>
+          <button type="button" aria-label={`Remove ${s.name}`} onClick={() => remove(s.slug)}>
+            Remove
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /** The order form. It stays out of sight until there is something to send. */
 export function Order() {
@@ -113,23 +183,7 @@ export function Order() {
       </div>
       <div id="bucket">
         {sent ? (
-          <div className="bk">
-            <div className="sent" role="status">
-              <h3>Sent.</h3>
-              <p>{sent.line}</p>
-              <p>We will review it and reply by email.</p>
-            </div>
-            <button
-              type="button"
-              className="link"
-              onClick={() => {
-                set({ sent: null });
-                document.getElementById(document.getElementById('desk') ? 'desk' : 'build')?.scrollIntoView();
-              }}
-            >
-              Start another
-            </button>
-          </div>
+          <Sent line={sent.line} />
         ) : (
           <form className="bk" onSubmit={submit}>
             {plan ? (
@@ -140,52 +194,8 @@ export function Order() {
             ) : (
               <h3>Your stack</h3>
             )}
-            {plan?.pick ? (
-              <fieldset>
-                <legend>
-                  Choose exactly {plan.pick} ({chosen.length} chosen)
-                </legend>
-                {choices.map(s => {
-                  const on = chosen.includes(s.slug);
-                  return (
-                    <div key={s.slug}>
-                      <label className="tick">
-                        <input
-                          type="checkbox"
-                          checked={on}
-                          disabled={!on && chosen.length >= plan.pick!}
-                          onChange={() => pick(s.slug)}
-                        />{' '}
-                        {s.name}
-                      </label>
-                      <Get service={s} />
-                    </div>
-                  );
-                })}
-              </fieldset>
-            ) : null}
-            {!plan && (
-              <ul>
-                {items.map(s => (
-                  <li key={s.slug}>
-                    <span>
-                      {s.name}
-                      {s.side === 'managed' && ' (scoped with you)'}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label={`Remove ${s.name}`}
-                      onClick={() => {
-                        toggle(s.slug);
-                        document.getElementById('ttl')?.focus({ preventScroll: true });
-                      }}
-                    >
-                      Remove
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {plan?.pick ? <Picks choices={choices} chosen={chosen} most={plan.pick} /> : null}
+            {!plan && <Stack items={items} />}
             {!plan && settings.itemPrices && software.length > 0 && (
               <p className="total">
                 <span>List price</span>
