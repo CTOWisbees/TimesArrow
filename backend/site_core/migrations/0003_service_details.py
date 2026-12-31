@@ -10,7 +10,6 @@ def forwards(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ('site_core', '0002_catalogue'),
     ]
@@ -19,7 +18,9 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='quoterequest',
             name='extras',
-            field=models.JSONField(default=list, help_text='Costs on top, as they were when the request was sent'),
+            field=models.JSONField(
+                default=list, help_text='Costs on top, as they were when the request was sent'
+            ),
         ),
         migrations.AddField(
             model_name='service',
@@ -29,12 +30,16 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='service',
             name='extra',
-            field=models.CharField(blank=True, help_text='A cost on top of the price, always shown', max_length=200),
+            field=models.CharField(
+                blank=True, help_text='A cost on top of the price, always shown', max_length=200
+            ),
         ),
         migrations.AlterField(
             model_name='service',
             name='side',
-            field=models.CharField(choices=[('tech', 'Tech Services'), ('managed', 'Managed Services')], max_length=10),
+            field=models.CharField(
+                choices=[('tech', 'Tech Services'), ('managed', 'Managed Services')], max_length=10
+            ),
         ),
         migrations.RunPython(forwards, migrations.RunPython.noop),
     ]

@@ -1,4 +1,5 @@
 """Small helpers shared by the public and admin views."""
+
 import json
 from datetime import timedelta
 from functools import wraps
@@ -34,7 +35,9 @@ def view(*methods, staff=True):
             response = answer if hasattr(answer, 'status_code') else JsonResponse(answer)
             response['Cache-Control'] = 'no-store'
             return response
+
         return run
+
     return wrap
 
 
@@ -44,7 +47,7 @@ def body(request):
     try:
         data = json.loads(request.body)
     except (ValueError, UnicodeDecodeError):
-        raise Refused('That could not be read.')
+        raise Refused('That could not be read.') from None
     if not isinstance(data, dict):
         raise Refused('That could not be read.')
     return data
@@ -68,7 +71,7 @@ def email(data, key='email', label='The email address', required=True):
         try:
             validate_email(value)
         except ValidationError:
-            raise Refused(f'{label} does not look right.')
+            raise Refused(f'{label} does not look right.') from None
     return value
 
 

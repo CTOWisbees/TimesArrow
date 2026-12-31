@@ -1,4 +1,5 @@
 """What anyone can reach without signing in."""
+
 import logging
 
 from django.core.mail import EmailMessage
@@ -18,8 +19,18 @@ def settings_now():
 
 
 def service_json(s):
-    return {'slug': s.slug, 'name': s.name, 'plain': s.plain, 'detail': s.detail, 'extra': s.extra, 'side': s.side, 'pile': s.pile,
-            'price': s.price, 'hidden': s.hidden, 'plans': [p.code for p in s.plans.all()]}
+    return {
+        'slug': s.slug,
+        'name': s.name,
+        'plain': s.plain,
+        'detail': s.detail,
+        'extra': s.extra,
+        'side': s.side,
+        'pile': s.pile,
+        'price': s.price,
+        'hidden': s.hidden,
+        'plans': [p.code for p in s.plans.all()],
+    }
 
 
 def plan_json(p):
@@ -71,20 +82,34 @@ def send_receipt(r, plan, show_price):
         asked = f'{plan.name} plan' + (f', {inr(plan.price)}' if show_price else '')
     else:
         asked = 'You asked about:'
-    parts = ['Hello,', 'We have your request.', '\n'.join([asked, *[f"- {i['name']}" for i in r.items]]),
-             f'You suggested {inr(r.offer)}.' if r.offer else '', '\n'.join(r.extras),
-             'Nothing has been charged. We will review it and reply by email.',
-             'If you did not send this, you can ignore it.', 'TimesArrow']
+    parts = [
+        'Hello,',
+        'We have your request.',
+        '\n'.join([asked, *[f"- {i['name']}" for i in r.items]]),
+        f'You suggested {inr(r.offer)}.' if r.offer else '',
+        '\n'.join(r.extras),
+        'Nothing has been charged. We will review it and reply by email.',
+        'If you did not send this, you can ignore it.',
+        'TimesArrow',
+    ]
     team = settings_now()['notify']
     try:
-        EmailMessage('We have your request', '\n\n'.join(p for p in parts if p), to=[r.email], reply_to=[team] if team else None).send()
+        EmailMessage(
+            'We have your request',
+            '\n\n'.join(p for p in parts if p),
+            to=[r.email],
+            reply_to=[team] if team else None,
+        ).send()
     except Exception:
         log.exception('Could not email the buyer a receipt; the request is saved')
 
 
 def person(data):
-    return {'name': text(data, 'name', 'Your name', 120), 'company': text(data, 'company', 'Company', 160, required=False),
-            'email': email(data)}
+    return {
+        'name': text(data, 'name', 'Your name', 120),
+        'company': text(data, 'company', 'Company', 160, required=False),
+        'email': email(data),
+    }
 
 
 @csrf_exempt  # there is no session to misuse, and body() only takes JSON, which other sites cannot send
@@ -98,7 +123,11 @@ def send_request(request):
     now = settings_now()
 
     slugs = data.get('items', [])
-    if not isinstance(slugs, list) or not all(isinstance(s, str) for s in slugs) or len(set(slugs)) != len(slugs):
+    if (
+        not isinstance(slugs, list)
+        or not all(isinstance(s, str) for s in slugs)
+        or len(set(slugs)) != len(slugs)
+    ):
         raise Refused('Your list could not be read. Please pick again.')
     code = text(data, 'plan', 'The plan', 50, required=False)
     plan = Plan.objects.filter(code=code).first() if code else None
@@ -126,20 +155,44 @@ def send_request(request):
         total = sum(s.price or 0 for s in chosen)
         below = bool(software) and total < now['minCart']
         if below and now['itemPrices']:
-            raise Refused(f"The smallest order is {inr(now['minCart'])}. Add {inr(now['minCart'] - total)} more.")
+            raise Refused(
+                f"The smallest order is {inr(now['minCart'])}. Add {inr(now['minCart'] - total)} more."
+            )
         if data.get('offer') is not None and now['offer'] and software:
             offer = rupees(data['offer'], 'Your price', least=1)
 
     limit(f'form:{visitor(request)}', 20, 60)
     bought = offered if plan and not plan.pick else chosen
     made = QuoteRequest.objects.create(
-        **who, plan_name=plan.name if plan else '', list_price=total, offer=offer, below_minimum=below,
+        **who,
+        plan_name=plan.name if plan else '',
+        list_price=total,
+        offer=offer,
+        below_minimum=below,
         extras=[f'{s.name}: {s.extra}' for s in bought if s.extra],
-        items=[{k: v for k, v in service_json(s).items() if k in ('slug', 'name', 'plain', 'side', 'pile', 'price')} for s in chosen])
-    tell_team(f"New request from {made.company}", [
-        f'{made.name}, {made.company}, {made.email}', '',
-        *([f'{made.plan_name} plan, {inr(total)}'] if plan else []), *[f"- {i['name']}" for i in made.items],
-        *(['', f'They suggest {inr(offer)}.'] if offer else []), *(['', *made.extras] if made.extras else []), '', 'Answer it in the admin portal.'], made.email)
+        items=[
+            {
+                k: v
+                for k, v in service_json(s).items()
+                if k in ('slug', 'name', 'plain', 'side', 'pile', 'price')
+            }
+            for s in chosen
+        ],
+    )
+    tell_team(
+        f"New request from {made.company}",
+        [
+            f'{made.name}, {made.company}, {made.email}',
+            '',
+            *([f'{made.plan_name} plan, {inr(total)}'] if plan else []),
+            *[f"- {i['name']}" for i in made.items],
+            *(['', f'They suggest {inr(offer)}.'] if offer else []),
+            *(['', *made.extras] if made.extras else []),
+            '',
+            'Answer it in the admin portal.',
+        ],
+        made.email,
+    )
     send_receipt(made, plan, now['planPrices'])
     return JsonResponse({'ok': True}, status=201)
 
@@ -153,5 +206,9 @@ def send_message(request):
     who, words = person(data), text(data, 'text', 'Your question', 5000)
     limit(f'form:{visitor(request)}', 20, 60)
     made = Message.objects.create(**who, text=words)
-    tell_team(f'New message from {made.name}', [f'{made.name}, {made.company or "no company given"}, {made.email}', '', words], made.email)
+    tell_team(
+        f'New message from {made.name}',
+        [f'{made.name}, {made.company or "no company given"}, {made.email}', '', words],
+        made.email,
+    )
     return JsonResponse({'ok': True}, status=201)

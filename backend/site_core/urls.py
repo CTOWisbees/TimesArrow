@@ -6,12 +6,10 @@ urlpatterns = [
     path('api/site', public.site),
     path('api/requests', public.send_request),
     path('api/messages', public.send_message),
-
     # the three addresses that must work before anyone is signed in
     path('api/admin/me', portal.me, name='open'),
     path('api/admin/login', portal.sign_in, name='open'),
     path('api/admin/logout', portal.sign_out, name='open'),
-
     path('api/admin/password', portal.change_password),
     path('api/admin/waiting', portal.waiting),
     path('api/admin/requests', portal.requests),

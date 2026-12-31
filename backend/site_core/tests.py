@@ -23,7 +23,9 @@ class Base(TestCase):
             Service.objects.filter(slug=slug).update(price=price)
 
     def send(self, method, url, data=None, client=None):
-        return getattr(client or self.client, method)(url, json.dumps(data or {}), content_type='application/json')
+        return getattr(client or self.client, method)(
+            url, json.dumps(data or {}), content_type='application/json'
+        )
 
     def setting(self, key, value):
         Content.objects.update_or_create(key=f'settings.{key}', defaults={'value': value})
@@ -37,7 +39,10 @@ class PublicSite(Base):
         site = self.site()
         self.assertEqual(sum(s['side'] == 'tech' for s in site['services']), 20)
         self.assertEqual(sum(s['side'] == 'managed' for s in site['services']), 11)
-        self.assertEqual([len([s for s in site['services'] if p['code'] in s['plans']]) for p in site['plans']], [8, 13, 20])
+        self.assertEqual(
+            [len([s for s in site['services'] if p['code'] in s['plans']]) for p in site['plans']],
+            [8, 13, 20],
+        )
 
     def test_service_prices_do_not_leave_the_server_while_hidden(self):
         self.assertTrue(all(s['price'] is None for s in self.site()['services']))
@@ -85,14 +90,30 @@ class SendingRequests(Base):
 
     def test_bad_input_is_refused_without_saving(self):
         Service.objects.filter(slug='app').update(hidden=True)
-        for bad in ({'items': []}, {'items': ['nope']}, {'items': ['app']}, {'items': 'web'}, {'items': [{}]},
-                    {'items': ['web'], 'offer': -5}, {'items': ['web'], 'offer': 'x'}, {'items': ['web'], 'offer': True},
-                    {'items': ['web'], 'offer': 10 ** 15}, {'items': ['web'], 'email': 'nope'}, {'items': ['web'], 'name': ' '},
-                    {'items': ['web'], 'name': 5}, {'items': ['web'], 'name': 'x' * 500}, {'plan': 'none', 'items': []},
-                    {'plan': [], 'items': []}):
+        for bad in (
+            {'items': []},
+            {'items': ['nope']},
+            {'items': ['app']},
+            {'items': 'web'},
+            {'items': [{}]},
+            {'items': ['web'], 'offer': -5},
+            {'items': ['web'], 'offer': 'x'},
+            {'items': ['web'], 'offer': True},
+            {'items': ['web'], 'offer': 10**15},
+            {'items': ['web'], 'email': 'nope'},
+            {'items': ['web'], 'name': ' '},
+            {'items': ['web'], 'name': 5},
+            {'items': ['web'], 'name': 'x' * 500},
+            {'plan': 'none', 'items': []},
+            {'plan': [], 'items': []},
+        ):
             self.assertEqual(self.ask(**bad).status_code, 400, bad)
-        self.assertEqual(self.client.post('/api/requests', '[1]', content_type='application/json').status_code, 400)
-        self.assertEqual(self.client.post('/api/requests', '{', content_type='application/json').status_code, 400)
+        self.assertEqual(
+            self.client.post('/api/requests', '[1]', content_type='application/json').status_code, 400
+        )
+        self.assertEqual(
+            self.client.post('/api/requests', '{', content_type='application/json').status_code, 400
+        )
         self.assertEqual(self.client.post('/api/requests', WHO).status_code, 415)
         self.assertEqual(QuoteRequest.objects.count(), 0)
 
@@ -122,7 +143,12 @@ class SendingRequests(Base):
         self.ask(name='Win a prize at http://spam.example', items=['equity', 'lead'], offer=20000)
         receipt = mail.outbox[-1]
         self.assertEqual((receipt.to, receipt.reply_to), (['asha@example.com'], ['team@example.com']))
-        for words in ('Equity research AI agent', '₹20,000', 'Market data is charged separately.', 'Nothing has been charged'):
+        for words in (
+            'Equity research AI agent',
+            '₹20,000',
+            'Market data is charged separately.',
+            'Nothing has been charged',
+        ):
             self.assertIn(words, receipt.body)
         # nothing the visitor typed, and no price that is switched off
         for words in ('spam.example', 'Example Wealth', '25,000', '21,000'):
@@ -140,7 +166,12 @@ class SendingRequests(Base):
 
     def test_receipts_cannot_flood_one_address(self):
         for n in range(5):
-            self.assertEqual(self.ask(items=['web'], email='ASHA@example.com' if n % 2 else 'asha@example.com').status_code, 201)
+            self.assertEqual(
+                self.ask(
+                    items=['web'], email='ASHA@example.com' if n % 2 else 'asha@example.com'
+                ).status_code,
+                201,
+            )
         self.assertEqual((QuoteRequest.objects.count(), len(mail.outbox)), (5, 3))
 
     def test_robots_and_floods(self):
@@ -158,17 +189,30 @@ class SendingRequests(Base):
 class SignIn(Base):
     def test_every_admin_address_needs_a_sign_in(self):
         from .urls import urlpatterns
+
         closed = [p for p in urlpatterns if str(p.pattern).startswith('api/admin/') and p.name != 'open']
         self.assertGreater(len(closed), 9)
         for p in closed:
-            url = '/' + str(p.pattern).replace('<int:pk>', '1').replace('<slug:slug>', 'web').replace('<slug:slot>', 'talk')
+            url = '/' + str(p.pattern).replace('<int:pk>', '1').replace('<slug:slug>', 'web').replace(
+                '<slug:slot>', 'talk'
+            )
             for method in ('get', 'post', 'put', 'patch', 'delete'):
                 self.assertIn(getattr(self.client, method)(url).status_code, (401, 405), (method, url))
 
     def test_sign_in_and_out(self):
         self.assertFalse(self.client.get('/api/admin/me').json()['email'])
-        self.assertEqual(self.send('post', '/api/admin/login', {'email': 'staff@example.com', 'password': 'wrong'}).status_code, 400)
-        self.assertEqual(self.send('post', '/api/admin/login', {'email': 'Staff@Example.com', 'password': 'a-long-test-pass'}).status_code, 200)
+        self.assertEqual(
+            self.send(
+                'post', '/api/admin/login', {'email': 'staff@example.com', 'password': 'wrong'}
+            ).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.send(
+                'post', '/api/admin/login', {'email': 'Staff@Example.com', 'password': 'a-long-test-pass'}
+            ).status_code,
+            200,
+        )
         self.assertEqual(self.client.get('/api/admin/me').json()['email'], 'staff@example.com')
         self.send('post', '/api/admin/logout')
         self.assertEqual(self.client.get('/api/admin/catalogue').status_code, 401)
@@ -176,7 +220,9 @@ class SignIn(Base):
     def test_guessing_is_stopped(self):
         for _ in range(8):
             self.send('post', '/api/admin/login', {'email': 'staff@example.com', 'password': 'wrong'})
-        r = self.send('post', '/api/admin/login', {'email': 'staff@example.com', 'password': 'a-long-test-pass'})
+        r = self.send(
+            'post', '/api/admin/login', {'email': 'staff@example.com', 'password': 'a-long-test-pass'}
+        )
         self.assertEqual(r.status_code, 429)
 
     def test_other_sites_cannot_post_as_the_admin(self):
@@ -187,8 +233,21 @@ class SignIn(Base):
     def test_change_password(self):
         bad = {'old': 'wrong', 'new': 'another-long-one'}
         self.assertEqual(self.send('post', '/api/admin/password', bad, self.staff).status_code, 400)
-        self.assertEqual(self.send('post', '/api/admin/password', {'old': 'a-long-test-pass', 'new': 'short'}, self.staff).status_code, 400)
-        self.assertEqual(self.send('post', '/api/admin/password', {'old': 'a-long-test-pass', 'new': 'another-long-one'}, self.staff).status_code, 200)
+        self.assertEqual(
+            self.send(
+                'post', '/api/admin/password', {'old': 'a-long-test-pass', 'new': 'short'}, self.staff
+            ).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.send(
+                'post',
+                '/api/admin/password',
+                {'old': 'a-long-test-pass', 'new': 'another-long-one'},
+                self.staff,
+            ).status_code,
+            200,
+        )
         self.assertEqual(self.staff.get('/api/admin/catalogue').status_code, 200)
 
 
@@ -201,7 +260,9 @@ class Answering(Base):
 
     def test_price_is_emailed_then_saved(self):
         r = self.make(offer=100)
-        self.assertEqual(self.answer(r, status='Priced', price=15000, note='Includes setup.').status_code, 200)
+        self.assertEqual(
+            self.answer(r, status='Priced', price=15000, note='Includes setup.').status_code, 200
+        )
         r.refresh_from_db()
         self.assertEqual((r.status, r.quoted, r.answered_by), ('Priced', 15000, self.user))
         self.assertEqual(mail.outbox[0].to, ['asha@example.com'])
@@ -244,24 +305,45 @@ class Answering(Base):
 
     def test_message_status(self):
         m = Message.objects.create(**WHO, text='Hi')
-        self.assertEqual(self.send('post', f'/api/admin/messages/{m.pk}/answer', {'status': 'Answered'}, self.staff).status_code, 200)
+        self.assertEqual(
+            self.send(
+                'post', f'/api/admin/messages/{m.pk}/answer', {'status': 'Answered'}, self.staff
+            ).status_code,
+            200,
+        )
         m.refresh_from_db()
         self.assertEqual(m.status, 'Answered')
 
 
 class Editing(Base):
     def test_words_reach_the_public_site(self):
-        self.assertEqual(self.send('put', '/api/admin/text', {'home.headline': 'New words'}, self.staff).status_code, 200)
+        self.assertEqual(
+            self.send('put', '/api/admin/text', {'home.headline': 'New words'}, self.staff).status_code, 200
+        )
         self.assertEqual(self.client.get('/api/site').json()['text']['home.headline'], 'New words')
 
     def test_words_are_checked(self):
-        for bad in ({'odd.key': 'x'}, {'home.steps': [{'a': 1, 'b': ''}]}, {'home.steps': [{'a': 'x'}]}, {'home.headline': 5},
-                    {'home.headline': 'x' * 9000}, {'settings.offer': 'x'}):
+        for bad in (
+            {'odd.key': 'x'},
+            {'home.steps': [{'a': 1, 'b': ''}]},
+            {'home.steps': [{'a': 'x'}]},
+            {'home.headline': 5},
+            {'home.headline': 'x' * 9000},
+            {'settings.offer': 'x'},
+        ):
             self.assertEqual(self.send('put', '/api/admin/text', bad, self.staff).status_code, 400, bad)
         self.assertEqual(Content.objects.count(), 0)
 
     def test_settings_are_checked(self):
-        self.assertEqual(self.send('patch', '/api/admin/settings', {'offer': False, 'minCart': 500, 'notify': 'a@example.com'}, self.staff).status_code, 200)
+        self.assertEqual(
+            self.send(
+                'patch',
+                '/api/admin/settings',
+                {'offer': False, 'minCart': 500, 'notify': 'a@example.com'},
+                self.staff,
+            ).status_code,
+            200,
+        )
         for bad in ({'offer': 'no'}, {'minCart': -1}, {'notify': 'nope'}, {'other': 1}):
             self.assertEqual(self.send('patch', '/api/admin/settings', bad, self.staff).status_code, 400, bad)
         self.assertFalse(self.client.get('/api/site').json()['settings']['offer'])
@@ -272,14 +354,23 @@ class Editing(Base):
         again = self.send('post', '/api/admin/services', new, self.staff).json()['slug']
         self.assertNotEqual(slug, again)
         url = f'/api/admin/services/{slug}'
-        self.assertEqual(self.send('patch', url, {'pile': 'win', 'hidden': True}, self.staff).status_code, 200)
+        self.assertEqual(
+            self.send('patch', url, {'pile': 'win', 'hidden': True}, self.staff).status_code, 200
+        )
         self.assertEqual(self.send('patch', url, {'price': 5}, self.staff).status_code, 400)
         self.assertEqual(self.send('patch', url, {'pile': 'nowhere'}, self.staff).status_code, 400)
         self.assertEqual(self.send('patch', url, {'name': ''}, self.staff).status_code, 400)
         self.assertEqual(self.send('patch', url, {'extra': 'x' * 201}, self.staff).status_code, 400)
-        self.send('patch', '/api/admin/services/web', {'detail': 'Sign up online.\nPay online.', 'extra': 'Hosting is separate.'}, self.staff)
+        self.send(
+            'patch',
+            '/api/admin/services/web',
+            {'detail': 'Sign up online.\nPay online.', 'extra': 'Hosting is separate.'},
+            self.staff,
+        )
         web = next(s for s in self.client.get('/api/site').json()['services'] if s['slug'] == 'web')
-        self.assertEqual((web['detail'], web['extra']), ('Sign up online.\nPay online.', 'Hosting is separate.'))
+        self.assertEqual(
+            (web['detail'], web['extra']), ('Sign up online.\nPay online.', 'Hosting is separate.')
+        )
         self.send('patch', '/api/admin/services/web', {'plans': ['premium']}, self.staff)
         self.assertEqual([p.code for p in Service.objects.get(slug='web').plans.all()], ['premium'])
         self.send('patch', url, {'deleted': True}, self.staff)
@@ -288,15 +379,25 @@ class Editing(Base):
         self.assertIn(slug, [s['slug'] for s in self.staff.get('/api/admin/catalogue').json()['services']])
 
     def test_plans(self):
-        self.assertEqual(self.send('patch', '/api/admin/plans/basic', {'price': 16000, 'name': 'Start'}, self.staff).status_code, 200)
+        self.assertEqual(
+            self.send(
+                'patch', '/api/admin/plans/basic', {'price': 16000, 'name': 'Start'}, self.staff
+            ).status_code,
+            200,
+        )
         self.assertEqual(Plan.objects.get(code='basic').price, 16000)
-        self.assertEqual(self.send('patch', '/api/admin/plans/basic', {'price': -1}, self.staff).status_code, 400)
+        self.assertEqual(
+            self.send('patch', '/api/admin/plans/basic', {'price': -1}, self.staff).status_code, 400
+        )
 
     def test_pictures(self):
         raw = io.BytesIO()
         Image.new('RGB', (3000, 1500), 'red').save(raw, 'PNG')
         with tempfile.TemporaryDirectory() as folder, override_settings(MEDIA_ROOT=folder):
-            up = lambda slot, name, data: self.staff.post(f'/api/admin/media/{slot}', {'file': SimpleUploadedFile(name, data)})
+
+            def up(slot, name, data):
+                return self.staff.post(f'/api/admin/media/{slot}', {'file': SimpleUploadedFile(name, data)})
+
             self.assertEqual(up('talk', 'a.png', raw.getvalue()).status_code, 200)
             url = self.client.get('/api/site').json()['media']['talk']
             with Image.open(io.BytesIO(b''.join(self.client.get(url).streaming_content))) as im:

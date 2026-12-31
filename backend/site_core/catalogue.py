@@ -6,6 +6,7 @@ The plain wording and the four groups are design wording, not from the sheet.
 Prices of single services are hidden from visitors, so they are not in this file. They come from
 prices.json, {"web": 1000, ...}, which is kept out of Git; without it they start empty.
 """
+
 import json
 from pathlib import Path
 
@@ -81,10 +82,14 @@ def prices():
 
 def fill(Plan, Service):
     known = prices()
-    plans = {code: Plan.objects.create(code=code, name=name, price=price, pick=pick, order=n)
-             for n, (code, name, price, pick) in enumerate(PLANS)}
+    plans = {
+        code: Plan.objects.create(code=code, name=name, price=price, pick=pick, order=n)
+        for n, (code, name, price, pick) in enumerate(PLANS)
+    }
     for n, (slug, pile, plain, name, codes) in enumerate(SOFTWARE):
-        service = Service.objects.create(slug=slug, pile=pile, plain=plain, name=name, price=known.get(slug), side='tech', order=n)
+        service = Service.objects.create(
+            slug=slug, pile=pile, plain=plain, name=name, price=known.get(slug), side='tech', order=n
+        )
         service.plans.set([plans[c] for c in codes])
     for n, (slug, pile, plain, name) in enumerate(PEOPLE, start=len(SOFTWARE)):
         Service.objects.create(slug=slug, pile=pile, plain=plain, name=name, side='managed', order=n)

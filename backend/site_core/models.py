@@ -4,8 +4,12 @@ from django.db import models
 
 class Service(models.Model):
     SIDES = [('tech', 'Tech Services'), ('managed', 'Managed Services')]
-    PILES = [('win', 'Winning clients'), ('invest', 'Investing their money'),
-             ('care', 'Looking after clients'), ('office', 'Running the office')]
+    PILES = [
+        ('win', 'Winning clients'),
+        ('invest', 'Investing their money'),
+        ('care', 'Looking after clients'),
+        ('office', 'Running the office'),
+    ]
 
     slug = models.SlugField(unique=True)
     name = models.CharField(max_length=120)
@@ -28,7 +32,9 @@ class Plan(models.Model):
     code = models.SlugField(unique=True)
     name = models.CharField(max_length=60)
     price = models.PositiveIntegerField()
-    pick = models.PositiveSmallIntegerField(null=True, blank=True, help_text='Buyer picks this many; empty means all are included')
+    pick = models.PositiveSmallIntegerField(
+        null=True, blank=True, help_text='Buyer picks this many; empty means all are included'
+    )
     order = models.PositiveIntegerField(default=0)
 
     class Meta:
@@ -37,26 +43,33 @@ class Plan(models.Model):
 
 class Content(models.Model):
     """Saved wording and settings. The site falls back to its own default for any key not here."""
+
     key = models.CharField(max_length=80, unique=True)
     value = models.JSONField()
     updated_at = models.DateTimeField(auto_now=True)
-    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+'
+    )
 
 
 class Upload(models.Model):
     """A picture or video that replaces the built-in one in its slot."""
+
     slot = models.SlugField(unique=True)
     file = models.FileField(upload_to='site')
 
 
 class Person(models.Model):
     """What a visitor tells us about themselves."""
+
     created_at = models.DateTimeField(auto_now_add=True)
     name = models.CharField(max_length=120)
     company = models.CharField(max_length=160, blank=True)
     email = models.EmailField()
     answered_at = models.DateTimeField(null=True, blank=True)
-    answered_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+')
+    answered_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='+'
+    )
 
     class Meta:
         abstract = True
@@ -78,11 +91,14 @@ class QuoteRequest(Person):
 
 class Message(Person):
     text = models.TextField()
-    status = models.CharField(max_length=12, choices=[('New', 'New'), ('Answered', 'Answered')], default='New', db_index=True)
+    status = models.CharField(
+        max_length=12, choices=[('New', 'New'), ('Answered', 'Answered')], default='New', db_index=True
+    )
 
 
 class Attempt(models.Model):
     """Counts sign-ins and form posts, so one visitor cannot flood them."""
+
     key = models.CharField(max_length=255)
     at = models.DateTimeField(auto_now_add=True)
 

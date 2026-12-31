@@ -3,6 +3,7 @@ from django.urls import include
 from django.urls import path as route
 from django.views.static import serve
 
+
 def media(request, path):
     return serve(request, path, document_root=settings.MEDIA_ROOT)
 

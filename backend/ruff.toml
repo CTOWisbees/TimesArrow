@@ -1,0 +1,12 @@
+line-length = 110
+extend-exclude = ["venv"]
+
+[format]
+quote-style = "preserve"
+
+[lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["E501"] # the formatter wraps code; only long sentences in catalogue.py stay
+
+[lint.per-file-ignores]
+"site_core/tests.py" = ["S"]

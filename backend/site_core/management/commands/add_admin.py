@@ -20,7 +20,7 @@ class Command(BaseCommand):
             validate_email(email)
             validate_password(password)
         except ValidationError as e:
-            raise CommandError(' '.join(e.messages))
+            raise CommandError(' '.join(e.messages)) from None
         if password != getpass('Again: '):
             raise CommandError('The two passwords are different.')
         user, new = User.objects.get_or_create(username=email, defaults={'email': email})

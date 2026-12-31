@@ -1,4 +1,5 @@
 """Everything that differs between a laptop and the server comes from environment variables."""
+
 import os
 from pathlib import Path
 
@@ -50,9 +51,13 @@ WSGI_APPLICATION = 'site_project.wsgi.application'
 APPEND_SLASH = False
 
 # SQLite on a laptop, PostgreSQL on the server, as in FRET and Operation.
-DATABASES = {'default': dj_database_url.parse(
-    os.environ.get('DATABASE_URL') or f'sqlite:///{BASE_DIR / "site.sqlite3"}',
-    conn_max_age=60, conn_health_checks=True)}
+DATABASES = {
+    'default': dj_database_url.parse(
+        os.environ.get('DATABASE_URL') or f'sqlite:///{BASE_DIR / "site.sqlite3"}',
+        conn_max_age=60,
+        conn_health_checks=True,
+    )
+}
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},

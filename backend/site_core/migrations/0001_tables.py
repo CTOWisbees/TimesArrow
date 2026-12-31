@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
@@ -17,11 +16,21 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='Plan',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                (
+                    'id',
+                    models.BigAutoField(
+                        auto_created=True, primary_key=True, serialize=False, verbose_name='ID'
+                    ),
+                ),
                 ('code', models.SlugField(unique=True)),
                 ('name', models.CharField(max_length=60)),
                 ('price', models.PositiveIntegerField()),
-                ('pick', models.PositiveSmallIntegerField(blank=True, help_text='Buyer picks this many; empty means all are included', null=True)),
+                (
+                    'pick',
+                    models.PositiveSmallIntegerField(
+                        blank=True, help_text='Buyer picks this many; empty means all are included', null=True
+                    ),
+                ),
                 ('order', models.PositiveIntegerField(default=0)),
             ],
             options={
@@ -31,7 +40,12 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='Upload',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                (
+                    'id',
+                    models.BigAutoField(
+                        auto_created=True, primary_key=True, serialize=False, verbose_name='ID'
+                    ),
+                ),
                 ('slot', models.SlugField(unique=True)),
                 ('file', models.FileField(upload_to='site')),
             ],
@@ -39,7 +53,12 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='Attempt',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                (
+                    'id',
+                    models.BigAutoField(
+                        auto_created=True, primary_key=True, serialize=False, verbose_name='ID'
+                    ),
+                ),
                 ('key', models.CharField(max_length=255)),
                 ('at', models.DateTimeField(auto_now_add=True)),
             ],
@@ -50,25 +69,59 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='Content',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                (
+                    'id',
+                    models.BigAutoField(
+                        auto_created=True, primary_key=True, serialize=False, verbose_name='ID'
+                    ),
+                ),
                 ('key', models.CharField(max_length=80, unique=True)),
                 ('value', models.JSONField()),
                 ('updated_at', models.DateTimeField(auto_now=True)),
-                ('updated_by', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to=settings.AUTH_USER_MODEL)),
+                (
+                    'updated_by',
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name='+',
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
             ],
         ),
         migrations.CreateModel(
             name='Message',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                (
+                    'id',
+                    models.BigAutoField(
+                        auto_created=True, primary_key=True, serialize=False, verbose_name='ID'
+                    ),
+                ),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('name', models.CharField(max_length=120)),
                 ('company', models.CharField(blank=True, max_length=160)),
                 ('email', models.EmailField(max_length=254)),
                 ('answered_at', models.DateTimeField(blank=True, null=True)),
                 ('text', models.TextField()),
-                ('status', models.CharField(choices=[('New', 'New'), ('Answered', 'Answered')], db_index=True, default='New', max_length=12)),
-                ('answered_by', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to=settings.AUTH_USER_MODEL)),
+                (
+                    'status',
+                    models.CharField(
+                        choices=[('New', 'New'), ('Answered', 'Answered')],
+                        db_index=True,
+                        default='New',
+                        max_length=12,
+                    ),
+                ),
+                (
+                    'answered_by',
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name='+',
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
             ],
             options={
                 'ordering': ['-id'],
@@ -78,20 +131,52 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='QuoteRequest',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                (
+                    'id',
+                    models.BigAutoField(
+                        auto_created=True, primary_key=True, serialize=False, verbose_name='ID'
+                    ),
+                ),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
                 ('name', models.CharField(max_length=120)),
                 ('company', models.CharField(blank=True, max_length=160)),
                 ('email', models.EmailField(max_length=254)),
                 ('answered_at', models.DateTimeField(blank=True, null=True)),
                 ('plan_name', models.CharField(blank=True, max_length=60)),
-                ('items', models.JSONField(default=list, help_text='The services as they were when the request was sent')),
+                (
+                    'items',
+                    models.JSONField(
+                        default=list, help_text='The services as they were when the request was sent'
+                    ),
+                ),
                 ('list_price', models.PositiveBigIntegerField(default=0)),
                 ('offer', models.PositiveBigIntegerField(blank=True, null=True)),
                 ('quoted', models.PositiveBigIntegerField(blank=True, null=True)),
                 ('below_minimum', models.BooleanField(default=False)),
-                ('status', models.CharField(choices=[('New', 'New'), ('Accepted', 'Accepted'), ('Declined', 'Declined'), ('Confirmed', 'Confirmed'), ('Priced', 'Priced')], db_index=True, default='New', max_length=12)),
-                ('answered_by', models.ForeignKey(null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='+', to=settings.AUTH_USER_MODEL)),
+                (
+                    'status',
+                    models.CharField(
+                        choices=[
+                            ('New', 'New'),
+                            ('Accepted', 'Accepted'),
+                            ('Declined', 'Declined'),
+                            ('Confirmed', 'Confirmed'),
+                            ('Priced', 'Priced'),
+                        ],
+                        db_index=True,
+                        default='New',
+                        max_length=12,
+                    ),
+                ),
+                (
+                    'answered_by',
+                    models.ForeignKey(
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        related_name='+',
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
             ],
             options={
                 'ordering': ['-id'],
@@ -101,12 +186,38 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='Service',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                (
+                    'id',
+                    models.BigAutoField(
+                        auto_created=True, primary_key=True, serialize=False, verbose_name='ID'
+                    ),
+                ),
                 ('slug', models.SlugField(unique=True)),
                 ('name', models.CharField(max_length=120)),
-                ('plain', models.CharField(blank=True, help_text='What visitors read, in plain words', max_length=120)),
-                ('side', models.CharField(choices=[('tech', 'Our software'), ('managed', 'Our people')], max_length=10)),
-                ('pile', models.CharField(choices=[('win', 'Winning clients'), ('invest', 'Investing their money'), ('care', 'Looking after clients'), ('office', 'Running the office')], max_length=10)),
+                (
+                    'plain',
+                    models.CharField(
+                        blank=True, help_text='What visitors read, in plain words', max_length=120
+                    ),
+                ),
+                (
+                    'side',
+                    models.CharField(
+                        choices=[('tech', 'Our software'), ('managed', 'Our people')], max_length=10
+                    ),
+                ),
+                (
+                    'pile',
+                    models.CharField(
+                        choices=[
+                            ('win', 'Winning clients'),
+                            ('invest', 'Investing their money'),
+                            ('care', 'Looking after clients'),
+                            ('office', 'Running the office'),
+                        ],
+                        max_length=10,
+                    ),
+                ),
                 ('price', models.PositiveIntegerField(blank=True, null=True)),
                 ('hidden', models.BooleanField(default=False)),
                 ('deleted', models.BooleanField(default=False, help_text='Kept so a delete can be undone')),

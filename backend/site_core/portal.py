@@ -1,4 +1,5 @@
 """The admin portal's API. Every view here needs a sign-in unless it says staff=False."""
+
 import io
 import logging
 import re
@@ -25,6 +26,7 @@ PAGE = 25
 
 
 # signing in
+
 
 @ensure_csrf_cookie
 @view('GET', staff=False)
@@ -64,7 +66,7 @@ def change_password(request):
     try:
         validate_password(new, request.user)
     except ValidationError as e:
-        raise Refused(' '.join(e.messages))
+        raise Refused(' '.join(e.messages)) from None
     request.user.set_password(new)
     request.user.save()
     update_session_auth_hash(request, request.user)
@@ -73,13 +75,29 @@ def change_password(request):
 
 # requests and messages
 
+
 def person_json(o):
-    return {'id': o.pk, 'at': o.created_at.isoformat(), 'name': o.name, 'company': o.company, 'email': o.email, 'status': o.status}
+    return {
+        'id': o.pk,
+        'at': o.created_at.isoformat(),
+        'name': o.name,
+        'company': o.company,
+        'email': o.email,
+        'status': o.status,
+    }
 
 
 def request_json(r):
-    return {**person_json(r), 'plan': r.plan_name, 'items': r.items, 'list': r.list_price, 'offer': r.offer,
-            'quoted': r.quoted, 'extras': r.extras, 'below': r.below_minimum}
+    return {
+        **person_json(r),
+        'plan': r.plan_name,
+        'items': r.items,
+        'list': r.list_price,
+        'offer': r.offer,
+        'quoted': r.quoted,
+        'extras': r.extras,
+        'below': r.below_minimum,
+    }
 
 
 def page(request, Model, to_json):
@@ -92,9 +110,12 @@ def page(request, Model, to_json):
         if not before.isdecimal() or len(before) > 18:
             raise Refused('That page does not exist.')
         rows = rows.filter(pk__lt=int(before))
-    rows = list(rows[:PAGE + 1])
-    return {'rows': [to_json(r) for r in rows[:PAGE]], 'more': len(rows) > PAGE,
-            'waiting': Model.objects.filter(status='New').count()}
+    rows = list(rows[: PAGE + 1])
+    return {
+        'rows': [to_json(r) for r in rows[:PAGE]],
+        'more': len(rows) > PAGE,
+        'waiting': Model.objects.filter(status='New').count(),
+    }
 
 
 @view('GET')
@@ -109,7 +130,10 @@ def messages(request):
 
 @view('GET')
 def waiting(request):
-    return {'requests': QuoteRequest.objects.filter(status='New').count(), 'messages': Message.objects.filter(status='New').count()}
+    return {
+        'requests': QuoteRequest.objects.filter(status='New').count(),
+        'messages': Message.objects.filter(status='New').count(),
+    }
 
 
 def locked(Model, pk):
@@ -121,7 +145,11 @@ def locked(Model, pk):
 
 def answer_words(r, status, price, note):
     """The email the buyer gets. The portal shows the same words before anything is sent."""
-    asked = f'the {r.plan_name} plan' if r.plan_name else f"{len(r.items)} service{'' if len(r.items) == 1 else 's'}"
+    asked = (
+        f'the {r.plan_name} plan'
+        if r.plan_name
+        else f"{len(r.items)} service{'' if len(r.items) == 1 else 's'}"
+    )
     line = {
         'Accepted': f'Good news: we accept your price of {inr(r.offer or 0)} for {asked}.',
         'Confirmed': f'Your order for {asked} at {inr(r.list_price)} is confirmed.',
@@ -131,12 +159,18 @@ def answer_words(r, status, price, note):
     end = '' if status == 'Declined' else 'Reply to this email and we will agree the details with you.'
     names = [f"- {i['name']}" for i in r.items]
     extras = '' if status == 'Declined' else '\n'.join(r.extras)
-    return '\n\n'.join(p for p in (f'Hello {r.name},', line, '\n'.join(names), extras, note, end, 'TimesArrow') if p)
+    return '\n\n'.join(
+        p for p in (f'Hello {r.name},', line, '\n'.join(names), extras, note, end, 'TimesArrow') if p
+    )
 
 
 def read_answer(r, data):
     status = data.get('status')
-    allowed = ['Confirmed', 'Declined'] if r.plan_name else ['Priced', 'Declined'] + (['Accepted'] if r.offer else [])
+    allowed = (
+        ['Confirmed', 'Declined']
+        if r.plan_name
+        else ['Priced', 'Declined'] + (['Accepted'] if r.offer else [])
+    )
     if status not in allowed:
         raise Refused('That answer does not fit this request.')
     price = rupees(data.get('price'), 'Our price', least=1) if status == 'Priced' else None
@@ -165,10 +199,14 @@ def answer_request(request, pk):
         status, price, note = read_answer(r, data)
         words, team = answer_words(r, status, price, note), settings_now()['notify']
         try:
-            EmailMessage('Your request to TimesArrow', words, to=[r.email], reply_to=[team] if team else None).send()
-        except Exception:
+            EmailMessage(
+                'Your request to TimesArrow', words, to=[r.email], reply_to=[team] if team else None
+            ).send()
+        except Exception as e:
             log.exception('Could not email the buyer')
-            raise Refused('The email could not be sent, so nothing was changed. Please try again.', 502)
+            raise Refused(
+                'The email could not be sent, so nothing was changed. Please try again.', 502
+            ) from e
         r.status, r.quoted, r.answered_at, r.answered_by = status, price, timezone.now(), request.user
         r.save()
     return request_json(r)
@@ -182,12 +220,17 @@ def answer_message(request, pk):
     with transaction.atomic():
         m = locked(Message, pk)
         done = status == 'Answered'
-        m.status, m.answered_at, m.answered_by = status, timezone.now() if done else None, request.user if done else None
+        m.status, m.answered_at, m.answered_by = (
+            status,
+            timezone.now() if done else None,
+            request.user if done else None,
+        )
         m.save()
     return person_json(m)
 
 
 # services, plans, words and settings
+
 
 @view('GET')
 def catalogue(request):
@@ -195,8 +238,12 @@ def catalogue(request):
 
 
 def fill_service(s, data):
-    for key, label, most, required in (('name', 'The proper name', 120, True), ('plain', 'What visitors read', 120, False),
-                                       ('detail', 'What they get', 1000, False), ('extra', 'The extra cost', 200, False)):
+    for key, label, most, required in (
+        ('name', 'The proper name', 120, True),
+        ('plain', 'What visitors read', 120, False),
+        ('detail', 'What they get', 1000, False),
+        ('extra', 'The extra cost', 200, False),
+    ):
         if key in data:
             setattr(s, key, text(data, key, label, most, required))
     for key, choices in (('pile', Service.PILES), ('side', Service.SIDES)):
@@ -268,7 +315,12 @@ def check_words(key, value):
     if not KEY.match(key):
         raise Refused('That text has no place on the site.')
     if isinstance(value, list):
-        ok = len(value) <= 60 and all(isinstance(r, dict) and set(r) == {'a', 'b'} and all(isinstance(v, str) and len(v) <= 5000 for v in r.values()) for r in value)
+        ok = len(value) <= 60 and all(
+            isinstance(r, dict)
+            and set(r) == {'a', 'b'}
+            and all(isinstance(v, str) and len(v) <= 5000 for v in r.values())
+            for r in value
+        )
     else:
         ok = isinstance(value, str) and len(value) <= 5000
     if not ok:
@@ -326,7 +378,7 @@ def read_picture(raw):
     except Refused:
         raise
     except Exception:
-        raise Refused('That file is not a picture we can use. Try a JPG, PNG or WebP.')
+        raise Refused('That file is not a picture we can use. Try a JPG, PNG or WebP.') from None
     return out.getvalue(), 'webp'
 
 
