@@ -3,4 +3,6 @@ import { Plans } from '@/components/admin/plans';
 
 export const metadata: Metadata = { title: 'Plans' };
 
-export default function Page() { return <Plans />; }
+export default function Page() {
+  return <Plans />;
+}

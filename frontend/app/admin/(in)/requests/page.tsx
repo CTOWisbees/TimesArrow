@@ -3,4 +3,6 @@ import { Requests } from '@/components/admin/requests';
 
 export const metadata: Metadata = { title: 'Requests' };
 
-export default function Page() { return <Requests />; }
+export default function Page() {
+  return <Requests />;
+}

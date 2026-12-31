@@ -13,6 +13,10 @@ export function useSite() {
 /** The piles that have something in them, with the wording and services from the admin portal. */
 export function usePiles() {
   const site = useSite();
-  return PILES.map(p => ({ ...p, name: words(site, `home.name_${p.id}`), ask: words(site, `home.ask_${p.id}`), items: site.services.filter(s => s.pile === p.id) }))
-    .filter(p => p.items.length);
+  return PILES.map(p => ({
+    ...p,
+    name: words(site, `home.name_${p.id}`),
+    ask: words(site, `home.ask_${p.id}`),
+    items: site.services.filter(s => s.pile === p.id),
+  })).filter(p => p.items.length);
 }

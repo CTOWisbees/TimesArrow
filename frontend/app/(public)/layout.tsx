@@ -22,8 +22,24 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function PublicLayout({ children }: { children: ReactNode }) {
-  return <html lang="en" className={`${besley.variable} ${hand.variable}`} data-scroll-behavior="smooth" suppressHydrationWarning>
-    <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
-    <body><SiteProvider value={await getSite()}><Header />{children}<Bar /><Footer /></SiteProvider></body>
-  </html>;
+  return (
+    <html
+      lang="en"
+      className={`${besley.variable} ${hand.variable}`}
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body>
+        <SiteProvider value={await getSite()}>
+          <Header />
+          {children}
+          <Bar />
+          <Footer />
+        </SiteProvider>
+      </body>
+    </html>
+  );
 }

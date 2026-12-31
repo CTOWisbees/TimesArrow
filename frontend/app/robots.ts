@@ -2,5 +2,8 @@ import type { MetadataRoute } from 'next';
 import { ADDRESS } from '@/lib/address';
 
 export default function robots(): MetadataRoute.Robots {
-  return { rules: { userAgent: '*', allow: '/', disallow: ['/admin', '/api'] }, sitemap: new URL('/sitemap.xml', ADDRESS).href };
+  return {
+    rules: { userAgent: '*', allow: '/', disallow: ['/admin', '/api'] },
+    sitemap: new URL('/sitemap.xml', ADDRESS).href,
+  };
 }

@@ -6,7 +6,10 @@
     "dev": "next dev -p 3002 --webpack",
     "build": "next build",
     "start": "next start -p 3002",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "types": "next typegen && tsc --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "next": "16.5.3",
@@ -19,6 +22,10 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.5.3",
+    "prettier": "3.10.3",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

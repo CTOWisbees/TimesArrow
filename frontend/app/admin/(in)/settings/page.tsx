@@ -3,4 +3,6 @@ import { Settings } from '@/components/admin/settings';
 
 export const metadata: Metadata = { title: 'Settings' };
 
-export default function Page() { return <Settings />; }
+export default function Page() {
+  return <Settings />;
+}
