@@ -1,12 +1,16 @@
 import io
 import json
+import os
+import subprocess
+import sys
 import tempfile
 from unittest.mock import patch
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from PIL import Image
 
 from .models import Content, Message, Plan, QuoteRequest, Service, Upload
@@ -396,7 +400,8 @@ class Editing(Base):
         with tempfile.TemporaryDirectory() as folder, override_settings(MEDIA_ROOT=folder):
 
             def up(slot, name, data):
-                return self.staff.post(f'/api/admin/media/{slot}', {'file': SimpleUploadedFile(name, data)})
+                file = SimpleUploadedFile(name, data)
+                return self.staff.post(f'/api/admin/media/{slot}', {'file': file})
 
             self.assertEqual(up('talk', 'a.png', raw.getvalue()).status_code, 200)
             url = self.client.get('/api/site').json()['media']['talk']
@@ -408,3 +413,39 @@ class Editing(Base):
             self.assertEqual(up('video', 'a.mp4', b'\x00\x00\x00\x18ftypmp42' + b'0' * 50).status_code, 200)
             self.assertEqual(self.staff.delete('/api/admin/media/talk').status_code, 200)
             self.assertEqual([u.slot for u in Upload.objects.all()], ['video'])
+
+
+class ServerSettings(SimpleTestCase):
+    """A server with a setting missing must refuse to start, not run in a half-working state."""
+
+    GOOD = {
+        'DJANGO_SECRET_KEY': 'only-for-this-test',
+        'DATABASE_URL': 'postgres://user:pass@localhost/site',
+        'EMAIL_HOST': 'mail.example.com',
+    }
+
+    def start(self, code='import site_project.settings', **env):
+        # DEBUG and the rest are given even when empty, so a local .env file cannot fill them in
+        names = {k: os.environ[k] for k in ('PATH', 'SYSTEMROOT') if k in os.environ}
+        return subprocess.run(
+            [sys.executable, '-c', code],
+            cwd=settings.BASE_DIR,
+            env={**names, 'DEBUG': '', **self.GOOD, **env},
+            capture_output=True,
+            text=True,
+        )
+
+    def test_starts_with_everything_set(self):
+        done = self.start()
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_the_frontend_can_always_reach_the_backend(self):
+        code = 'from site_project.settings import ALLOWED_HOSTS; print(*ALLOWED_HOSTS)'
+        done = self.start(code, ALLOWED_HOSTS='example.com')
+        self.assertEqual(done.stdout.split(), ['localhost', '127.0.0.1', 'example.com'])
+
+    def test_refuses_when_one_is_missing(self):
+        for name in self.GOOD:
+            done = self.start(**{name: ''})
+            self.assertNotEqual(done.returncode, 0, name)
+            self.assertIn(name, done.stderr)

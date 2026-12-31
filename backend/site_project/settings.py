@@ -24,7 +24,8 @@ SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or ('only-for-local-development
 if not SECRET_KEY:
     raise ImproperlyConfigured('Set DJANGO_SECRET_KEY, or DEBUG=True on a laptop')
 
-ALLOWED_HOSTS = names('ALLOWED_HOSTS', 'localhost,127.0.0.1')
+# The frontend calls this backend by its local address, so that one always has to be allowed.
+ALLOWED_HOSTS = ['localhost', '127.0.0.1', *names('ALLOWED_HOSTS')]
 FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://localhost:3002').rstrip('/')
 CSRF_TRUSTED_ORIGINS = [FRONTEND_URL] + (['http://localhost:3002', 'http://127.0.0.1:3002'] if DEBUG else [])
 
@@ -50,12 +51,19 @@ ROOT_URLCONF = 'site_project.urls'
 WSGI_APPLICATION = 'site_project.wsgi.application'
 APPEND_SLASH = False
 
-# SQLite on a laptop, PostgreSQL on the server, as in FRET and Operation.
+# Where the data is kept. On a laptop DATABASE_URL is not set, so it is one file, site.sqlite3.
+# On a server it must be the address of a PostgreSQL database. Without this check a server that is
+# missing the setting would quietly save real requests in a local file.
+DATABASE_URL = os.environ.get('DATABASE_URL', '')
+if not DATABASE_URL:
+    if not DEBUG:
+        raise ImproperlyConfigured('Set DATABASE_URL to the PostgreSQL address')
+    DATABASE_URL = f'sqlite:///{BASE_DIR / "site.sqlite3"}'
 DATABASES = {
     'default': dj_database_url.parse(
-        os.environ.get('DATABASE_URL') or f'sqlite:///{BASE_DIR / "site.sqlite3"}',
-        conn_max_age=60,
-        conn_health_checks=True,
+        DATABASE_URL,
+        conn_max_age=60,  # keep a connection open for a minute instead of opening one per visit
+        conn_health_checks=True,  # and check it still works before using it again
     )
 }
 
